@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="description" content="하이코스 Hi-course로 이동 중입니다." />
+<title>하이코스역으로 이동 중…</title>
+<link rel="icon" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%230b1530'/><circle cx='32' cy='32' r='14' fill='none' stroke='%23f4b73d' stroke-width='4'/></svg>" />
+<style>
+  :root{
+    --bg-0:#05070f;
+    --bg-1:#0b1530;
+    --bg-2:#142559;
+    --ink:#f5f7ff;
+    --ink-dim:#9aa6c8;
+    --amber:#f4b73d;
+    --amber-hot:#ffd56b;
+    --rail:#3a4a78;
+    --signal-green:#5dd39e;
+    --signal-red:#ff5d6c;
+    --line:#2f6df6;        /* 지하철 노선색 (파랑) */
+    --line-hot:#5b8cff;
+    --tunnel-0:#070912;
+    --tunnel-1:#11162a;
+    --tunnel-2:#1a2244;
+    --tube:#e9efff;        /* 형광등 색 */
+    --spark:#9ed8ff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden}
+  body{
+    font-family:"Pretendard","Noto Sans KR",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(ellipse at 50% 100%, #1a2350 0%, transparent 55%),
+      radial-gradient(ellipse at 50% 0%, #0d1430 0%, transparent 60%),
+      linear-gradient(180deg,#05070f 0%,#0a1024 50%,#0b1530 100%);
+    position:relative;
+  }
+
+  /* ====== 페이지 페이드아웃 ====== */
+  body.leaving{
+    animation: pageLeave .9s cubic-bezier(.4,0,.2,1) forwards;
+  }
+  @keyframes pageLeave{
+    0%{opacity:1; filter:blur(0)}
+    60%{opacity:.6; filter:blur(2px)}
+    100%{opacity:0; filter:blur(8px)}
+  }
+
+  /* ====== 지하 터널 (천장/벽) ====== */
+  .tunnel{
+    position:absolute; inset:0; pointer-events:none; overflow:hidden; z-index:0;
+  }
+  /* 천장 아치 */
+  .tunnel::before{
+    content:""; position:absolute; left:-5%; right:-5%; top:-10%; height:55%;
+    background:
+      radial-gradient(ellipse 80% 100% at 50% 100%, transparent 55%, #0a0f22 56%, #05070f 100%);
+  }
+  /* 좌/우 벽 (원근 라인) */
+  .tunnel-walls{
+    position:absolute; inset:0;
+    background:
+      linear-gradient(90deg, rgba(20,28,60,.85) 0%, transparent 18%, transparent 82%, rgba(20,28,60,.85) 100%);
+  }
+  /* 타일 패턴 (벽면 디테일) */
+  .tunnel-tiles{
+    position:absolute; left:0; right:0; bottom:34vh; top:0;
+    background:
+      repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 1px, transparent 1px 22px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,.02) 0 1px, transparent 1px 30px);
+    opacity:.7;
+  }
+
+  /* ====== 천장 형광등 (지나가는 효과) ====== */
+  .ceiling{
+    position:absolute; left:0; right:0; top:6vh; height:8px;
+    pointer-events:none; z-index:1; overflow:hidden;
+  }
+  .ceiling i{
+    position:absolute; top:0; left:100%;
+    width:120px; height:6px; border-radius:3px;
+    background:linear-gradient(90deg, transparent, var(--tube) 20%, #fff 50%, var(--tube) 80%, transparent);
+    box-shadow:0 0 18px 4px rgba(233,239,255,.55), 0 14px 30px rgba(233,239,255,.18);
+    animation: ceilPass var(--s,1.1s) linear infinite;
+    animation-delay: var(--d,0s);
+    opacity:.0;
+  }
+  @keyframes ceilPass{
+    0%{ transform:translateX(0); opacity:0 }
+    8%{ opacity:1 }
+    100%{ transform:translateX(calc(-100vw - 200px)); opacity:0 }
+  }
+
+  /* ====== 속도선 (모션블러 라인) ====== */
+  .speedlines{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2}
+  .speedlines i{
+    position:absolute;
+    height:2px;
+    width:var(--w,180px);
+    left:100%;
+    top:var(--y,30%);
+    background:linear-gradient(90deg, transparent, rgba(155,200,255,0) 0%, rgba(155,200,255,.45) 40%, rgba(220,235,255,.95) 70%, #fff 100%);
+    filter:blur(.4px);
+    transform:translateX(0);
+    animation: speed var(--s,.6s) linear infinite;
+    animation-delay:var(--d,0s);
+    opacity:.0;
+  }
+  @keyframes speed{
+    0%{transform:translateX(0); opacity:0}
+    10%{opacity:1}
+    100%{transform:translateX(calc(-100vw - 300px)); opacity:0}
+  }
+
+  /* ====== 무대 ====== */
+  .stage{
+    position:absolute; inset:0;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    z-index:5;
+  }
+
+  /* 전광판(LED 디스플레이) */
+  .board{
+    width:min(580px, 90vw);
+    background:#070b1c;
+    border:1px solid #1f2a55;
+    border-radius:12px;
+    padding:22px 26px 20px;
+    position:relative;
+    text-align:center;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.04);
+  }
+  /* 노선색 띠 */
+  .board::before{
+    content:""; position:absolute; left:0; right:0; top:0; height:4px;
+    background:linear-gradient(90deg, var(--line), var(--line-hot), var(--line));
+    border-radius:12px 12px 0 0;
+  }
+  /* LED 도트 텍스처 */
+  .board::after{
+    content:""; position:absolute; inset:6px 8px;
+    background-image: radial-gradient(rgba(255,255,255,.025) 1px, transparent 1px);
+    background-size: 4px 4px;
+    pointer-events:none; border-radius:8px;
+  }
+  .board .row{
+    display:flex; align-items:center; justify-content:center; gap:10px;
+    color:var(--line-hot); font-family:"JetBrains Mono","SF Mono",monospace;
+    font-size:12px; letter-spacing:.18em; text-transform:uppercase;
+  }
+  .board .row .dot{
+    width:8px;height:8px;border-radius:50%;
+    background:var(--signal-green);
+    box-shadow:0 0 10px var(--signal-green);
+    animation: blink 1s steps(2,end) infinite;
+  }
+  /* 노선 번호 뱃지 */
+  .line-badge{
+    display:inline-flex; align-items:center; justify-content:center;
+    width:22px; height:22px; border-radius:50%;
+    background:var(--line); color:#fff;
+    font-family:"JetBrains Mono","SF Mono",monospace;
+    font-size:12px; font-weight:700;
+    box-shadow:0 0 12px rgba(47,109,246,.5);
+  }
+  @keyframes blink{50%{opacity:.25}}
+  .board h1{
+    margin-top:10px;
+    font-size:clamp(22px, 4.2vw, 30px);
+    font-weight:700;
+    letter-spacing:.01em;
+    color:#fff;
+  }
+  .board h1 .station{
+    color:var(--amber-hot);
+  }
+  .board .sub{
+    margin-top:8px;
+    color:var(--ink-dim);
+    font-size:13px;
+    letter-spacing:.04em;
+  }
+
+  /* 로딩 서클 */
+  .loader{
+    margin-top:18px;
+    display:flex; align-items:center; justify-content:center; gap:12px;
+  }
+  .ring{
+    width:34px;height:34px;border-radius:50%;
+    border:3px solid rgba(47,109,246,.18);
+    border-top-color:var(--line);
+    border-right-color:var(--line-hot);
+    animation: spin .55s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .loader .pct{
+    font-family:"JetBrains Mono","SF Mono",monospace;
+    font-size:13px; color:var(--ink-dim); letter-spacing:.1em;
+    min-width:48px; text-align:left;
+  }
+
+  /* 진행 바 */
+  .progress{
+    margin-top:14px;
+    width:100%; height:3px; border-radius:2px;
+    background:rgba(255,255,255,.06); overflow:hidden;
+  }
+  .progress > span{
+    display:block; height:100%; width:0%;
+    background:linear-gradient(90deg, var(--line), var(--line-hot));
+    box-shadow:0 0 12px rgba(91,140,255,.6);
+    animation: fill 2.6s cubic-bezier(.2,.7,.2,1) forwards;
+  }
+  @keyframes fill{
+    0%{width:0%}
+    60%{width:78%}
+    100%{width:100%}
+  }
+
+  /* ====== 선로 / 플랫폼 ====== */
+  .track-wrap{
+    position:absolute; left:0; right:0; bottom:0; height:34vh;
+    pointer-events:none; z-index:3;
+  }
+  /* 플랫폼 (콘크리트) */
+  .platform{
+    position:absolute; left:0; right:0; bottom:0; height:38%;
+    background:linear-gradient(180deg,#0e1430 0%, #060a1c 100%);
+    border-top:1px solid #1c2752;
+  }
+  /* 플랫폼 가장자리 안전선(점자블록) */
+  .platform::before{
+    content:""; position:absolute; left:0; right:0; top:6px; height:6px;
+    background:repeating-linear-gradient(90deg, var(--amber) 0 14px, transparent 14px 22px);
+    opacity:.85;
+    box-shadow:0 0 8px rgba(244,183,61,.45);
+  }
+  /* 노선색 안내선 */
+  .platform::after{
+    content:""; position:absolute; left:0; right:0; top:16px; height:2px;
+    background:var(--line);
+    opacity:.55;
+  }
+
+  /* 레일 (양쪽 주행 레일) */
+  .rail{
+    position:absolute; left:0; right:0;
+    height:3px; background:#6a7aa6; border-radius:2px;
+    box-shadow: 0 1px 0 rgba(255,255,255,.1);
+  }
+  .rail.r1{ bottom:calc(38% + 30px) }
+  .rail.r2{ bottom:calc(38% + 12px) }
+
+  /* 제3궤조 (서드레일) - 지하철 전력공급 */
+  .third-rail{
+    position:absolute; left:0; right:0;
+    bottom:calc(38% + 2px); height:4px;
+    background:linear-gradient(180deg, #8aa0d8 0%, #4a5a8a 100%);
+    box-shadow: 0 0 12px rgba(155,200,255,.35);
+  }
+
+  /* 콘크리트 침목 */
+  .ties{
+    position:absolute; left:0; right:0;
+    bottom:calc(38% + 6px); height:22px;
+    background:repeating-linear-gradient(90deg,
+      #2a3460 0 40px, transparent 40px 90px);
+    opacity:.45;
+    animation: tieMove .2s linear infinite;
+  }
+  @keyframes tieMove{ to{ background-position:-90px 0 } }
+
+  /* ====== 지하철 전동차 ====== */
+  .train{
+    position:absolute;
+    bottom:calc(38% + 18px);
+    left:-1500px;
+    display:flex; align-items:flex-end; gap:4px;
+    animation: rush 2.4s cubic-bezier(.2,.6,.2,1) forwards;
+    will-change: transform;
+    filter: drop-shadow(0 12px 28px rgba(0,0,0,.6));
+  }
+  @keyframes rush{
+    0%{ transform:translateX(0) }
+    100%{ transform:translateX(calc(100vw + 1900px)) }
+  }
+
+  /* 전동차 차량 (선두차 / 중간차) */
+  .head, .car{
+    position:relative;
+    background:
+      linear-gradient(180deg, #e8edf7 0%, #c8d2e8 45%, #aab6d4 60%, #8a98be 100%);
+    border:1px solid #6a78a0;
+    border-radius:18px 4px 4px 18px;
+    height:104px;
+  }
+  /* 선두차 (앞쪽이 둥글게) */
+  .head{
+    width:240px;
+    border-radius:60px 6px 6px 16px;
+    background:
+      linear-gradient(180deg, #f0f3fa 0%, #cfd8ea 45%, #aebbd9 60%, #8896bd 100%);
+  }
+  /* 노선색 측면 띠 */
+  .head::before, .car::before{
+    content:""; position:absolute; left:6px; right:6px; top:50%;
+    height:8px; transform:translateY(-50%);
+    background:linear-gradient(90deg, var(--line) 0%, var(--line-hot) 50%, var(--line) 100%);
+    border-top:1px solid rgba(255,255,255,.4);
+    border-bottom:1px solid rgba(0,0,0,.15);
+  }
+  /* 선두차는 띠가 둥근 앞부분 비켜감 */
+  .head::before{ left:48px }
+
+  /* 전조등 (LED 헤드라이트) */
+  .head .light{
+    position:absolute; right:6px; top:30px; width:12px; height:12px; border-radius:50%;
+    background: radial-gradient(circle, #fff 0%, #c8e0ff 40%, transparent 70%);
+    box-shadow: 0 0 22px 5px rgba(200,224,255,.85), 0 0 60px 20px rgba(155,200,255,.3);
+    animation: headlight .4s ease-in-out infinite alternate;
+  }
+  .head .light2{
+    position:absolute; right:6px; top:60px; width:12px; height:12px; border-radius:50%;
+    background: radial-gradient(circle, #fff 0%, #c8e0ff 40%, transparent 70%);
+    box-shadow: 0 0 22px 5px rgba(200,224,255,.85), 0 0 60px 20px rgba(155,200,255,.3);
+    animation: headlight .4s ease-in-out .1s infinite alternate;
+  }
+  @keyframes headlight{ to{ filter:brightness(1.35) } }
+  /* 전방 빔 */
+  .head .beam{
+    position:absolute; right:-300px; top:36px; width:320px; height:34px;
+    background: linear-gradient(90deg, rgba(200,224,255,.55), transparent);
+    filter: blur(7px);
+    transform: skewX(-10deg);
+    opacity:.85;
+  }
+
+  /* 운전실 앞 유리 (선두차) */
+  .head .cab{
+    position:absolute; left:14px; top:12px; width:38px; height:34px;
+    background:linear-gradient(180deg, #1a2350 0%, #0c1330 100%);
+    border:1px solid #2a3565;
+    border-radius:14px 4px 4px 10px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.15);
+  }
+
+  /* 중간차 */
+  .car{ width:200px; border-radius:4px }
+  .car:last-child{ border-radius:4px 18px 18px 4px }
+
+  /* 창문 (지하철은 길고 연속적인 큰 창) */
+  .win{
+    position:absolute; top:14px; height:30px;
+    background:linear-gradient(180deg, #1a2350 0%, #0f1735 100%);
+    border:1px solid rgba(255,255,255,.18);
+    border-radius:4px;
+    box-shadow: inset 0 0 12px rgba(91,140,255,.25), 0 0 8px rgba(91,140,255,.15);
+    overflow:hidden;
+  }
+  /* 차내 조명 (창 내부 반사) */
+  .win::after{
+    content:""; position:absolute; left:0; right:0; top:0; height:50%;
+    background:linear-gradient(180deg, rgba(255,229,150,.35) 0%, transparent 100%);
+    animation: winflick .5s steps(2,end) infinite;
+  }
+  @keyframes winflick{ 50%{ opacity:.7 } }
+  /* 차량 문 (지하철 슬라이딩 도어) */
+  .door{
+    position:absolute; top:14px; height:60px; width:28px;
+    background:linear-gradient(180deg, #b0bcd8 0%, #8a98be 100%);
+    border:1px solid rgba(0,0,0,.15);
+    border-radius:3px;
+  }
+  .door::before{
+    content:""; position:absolute; left:50%; top:6px; bottom:6px; width:1px;
+    background:rgba(0,0,0,.25);
+  }
+  /* 창 위치 - 선두차 */
+  .head .win.w1{ left:60px; width:36px }
+  .head .win.w2{ left:104px; width:36px }
+  .head .win.w3{ left:148px; width:36px }
+  .head .win.w4{ left:192px; width:36px }
+  /* 창/문 - 중간차 */
+  .car .door.d1{ left:8px }
+  .car .win.w1{ left:42px; width:46px }
+  .car .win.w2{ left:94px; width:46px }
+  .car .door.d2{ left:146px }
+  .car .win.w3{ left:178px; width:14px }
+
+  /* 바퀴 (소형 보기차륜) */
+  .wheel{
+    position:absolute; bottom:-10px; width:18px; height:18px; border-radius:50%;
+    background:radial-gradient(circle at 50% 50%, #3a4a78 0 30%, #0c1330 32% 100%);
+    border:2px solid #1c2752;
+    animation: rotw .1s linear infinite;
+  }
+  @keyframes rotw{ to{ transform:rotate(360deg) } }
+  .wheel.spoke::after{
+    content:""; position:absolute; inset:3px; border-radius:50%;
+    background:
+      conic-gradient(from 0deg, #fff2 0 25%, transparent 25% 50%, #fff2 50% 75%, transparent 75% 100%);
+  }
+  .head .wheel.w1{ left:50px }
+  .head .wheel.w2{ left:90px }
+  .head .wheel.w3{ left:170px }
+  .head .wheel.w4{ left:210px }
+  .car .wheel.w1{ left:24px }  .car .wheel.w2{ left:62px }
+  .car .wheel.w3{ left:138px } .car .wheel.w4{ left:176px }
+
+  /* 팬터그래프 (지붕 위 집전장치) */
+  .panto{
+    position:absolute; top:-26px; width:60px; height:26px;
+    pointer-events:none;
+  }
+  .panto::before{
+    /* 다이아몬드 형태 프레임 */
+    content:""; position:absolute; left:8px; right:8px; bottom:4px; top:4px;
+    border:1.5px solid #6a78a0; border-bottom:none;
+    transform: skewX(0);
+    background:
+      linear-gradient(45deg, transparent 49%, #6a78a0 49% 51%, transparent 51%),
+      linear-gradient(-45deg, transparent 49%, #6a78a0 49% 51%, transparent 51%);
+  }
+  .panto::after{
+    /* 윗쪽 접촉판 */
+    content:""; position:absolute; left:0; right:0; top:0; height:3px;
+    background:#3a4a78; border-radius:2px;
+  }
+  .head .panto{ left:80px }
+  .car  .panto{ left:80px }
+
+  /* 전기 스파크 (팬터그래프-가공전차선 접촉) */
+  .spark{
+    position:absolute; top:-30px; width:18px; height:18px;
+    pointer-events:none;
+  }
+  .spark i{
+    position:absolute; left:0; top:0; width:18px; height:18px; border-radius:50%;
+    background:radial-gradient(circle, #fff 0%, var(--spark) 40%, rgba(155,216,255,0) 70%);
+    filter: blur(.5px);
+    animation: zap 1.2s ease-out infinite;
+    animation-delay: var(--d,0s);
+    opacity:0;
+  }
+  @keyframes zap{
+    0%{ transform:scale(.3); opacity:0 }
+    10%{ transform:scale(1.4); opacity:1 }
+    25%{ transform:scale(.6); opacity:.2 }
+    100%{ transform:scale(.3); opacity:0 }
+  }
+  .head .spark{ left:100px }
+
+  /* 가공전차선 (천장의 전선) */
+  .catenary{
+    position:absolute; left:0; right:0;
+    bottom:calc(38% + 132px); height:2px;
+    background:#3a4a78;
+    box-shadow: 0 -1px 0 rgba(255,255,255,.05);
+    z-index:3;
+  }
+
+  /* 차량 흔들림 */
+  @keyframes shake{
+    0%,100%{ transform:translateY(0) }
+    50%{ transform:translateY(.5px) }
+  }
+  .head,.car{ animation: shake .08s linear infinite }
+
+  /* 카메라 진동 (전동차 통과 순간) */
+  .stage{ animation: cam .08s linear 0s 28 }
+  @keyframes cam{
+    0%,100%{ transform:translate(0,0) }
+    50%{ transform:translate(1px,-1px) }
+  }
+
+  /* 푸터 힌트 */
+  .hint{
+    position:absolute; bottom:18px; left:50%; transform:translateX(-50%);
+    color:var(--ink-dim); font-size:11px; letter-spacing:.18em; text-transform:uppercase;
+    z-index:6;
+  }
+  .hint a{ color:var(--line-hot); text-decoration:none; border-bottom:1px dashed rgba(91,140,255,.45); padding-bottom:1px }
+
+  /* 접근성 */
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:.001ms !important; animation-iteration-count:1 !important}
+    .train{ left:50%; transform:translateX(-50%); animation:none }
+  }
+</style>
+</head>
+<body>
+
+  <!-- 지하 터널 배경 -->
+  <div class="tunnel" aria-hidden="true">
+    <div class="tunnel-walls"></div>
+    <div class="tunnel-tiles"></div>
+  </div>
+
+  <!-- 천장 형광등 (지나가는 효과) -->
+  <div class="ceiling" id="ceiling" aria-hidden="true"></div>
+
+  <!-- 속도선 -->
+  <div class="speedlines" id="speedlines" aria-hidden="true"></div>
+
+  <!-- 무대 (안내문 + 로딩) -->
+  <main class="stage" role="status" aria-live="polite">
+    <section class="board">
+      <div class="row">
+        <span class="dot"></span>
+        <span class="line-badge">H</span>
+        <span>NOW ARRIVING</span>
+        <span class="line-badge">H</span>
+        <span class="dot"></span>
+      </div>
+      <h1>잠시 후 <span class="station">하이코스역</span>에 도착합니다</h1>
+      <p class="sub">Hi-course Line · Platform 1 · 영주제일고등학교 교육과정 플랫폼</p>
+
+      <div class="loader">
+        <div class="ring" aria-hidden="true"></div>
+        <div class="pct" id="pct">0%</div>
+      </div>
+      <div class="progress" aria-hidden="true"><span></span></div>
+    </section>
+  </main>
+
+  <!-- 선로 + 전동차 -->
+  <div class="track-wrap" aria-hidden="true">
+    <div class="platform"></div>
+    <div class="catenary"></div>
+    <div class="ties"></div>
+    <div class="rail r1"></div>
+    <div class="rail r2"></div>
+    <div class="third-rail"></div>
+
+    <div class="train" id="train">
+      <!-- 선두차 -->
+      <div class="head">
+        <span class="beam"></span>
+        <span class="light"></span>
+        <span class="light2"></span>
+        <span class="cab"></span>
+        <span class="win w1"></span>
+        <span class="win w2"></span>
+        <span class="win w3"></span>
+        <span class="win w4"></span>
+        <span class="wheel spoke w1"></span>
+        <span class="wheel spoke w2"></span>
+        <span class="wheel spoke w3"></span>
+        <span class="wheel spoke w4"></span>
+        <span class="panto"></span>
+        <span class="spark">
+          <i style="--d:0s"></i>
+          <i style="--d:.4s"></i>
+          <i style="--d:.8s"></i>
+        </span>
+      </div>
+      <!-- 중간차 -->
+      <div class="car">
+        <span class="door d1"></span>
+        <span class="win w1"></span>
+        <span class="win w2"></span>
+        <span class="door d2"></span>
+        <span class="win w3"></span>
+        <span class="wheel spoke w1"></span><span class="wheel spoke w2"></span>
+        <span class="wheel spoke w3"></span><span class="wheel spoke w4"></span>
+        <span class="panto"></span>
+      </div>
+      <div class="car">
+        <span class="door d1"></span>
+        <span class="win w1"></span>
+        <span class="win w2"></span>
+        <span class="door d2"></span>
+        <span class="win w3"></span>
+        <span class="wheel spoke w1"></span><span class="wheel spoke w2"></span>
+        <span class="wheel spoke w3"></span><span class="wheel spoke w4"></span>
+      </div>
+      <div class="car">
+        <span class="door d1"></span>
+        <span class="win w1"></span>
+        <span class="win w2"></span>
+        <span class="door d2"></span>
+        <span class="win w3"></span>
+        <span class="wheel spoke w1"></span><span class="wheel spoke w2"></span>
+        <span class="wheel spoke w3"></span><span class="wheel spoke w4"></span>
+        <span class="panto"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="hint">
+    이동되지 않으면 <a href="https://school.gyo6.net/yeongjujeil" id="manual">여기를 눌러주세요</a>
+  </div>
+
+<script>
+  // ===== 천장 형광등 생성 =====
+  (function(){
+    const wrap = document.getElementById('ceiling');
+    const N = 14;
+    let html = '';
+    for(let i=0;i<N;i++){
+      const s = (.7 + Math.random()*.6).toFixed(2); // 0.7~1.3s
+      const d = (Math.random()*1.4).toFixed(2);
+      html += `<i style="--s:${s}s;--d:${d}s"></i>`;
+    }
+    wrap.innerHTML = html;
+  })();
+
+  // ===== 속도선 생성 =====
+  (function(){
+    const wrap = document.getElementById('speedlines');
+    const N = 28;
+    let html = '';
+    for(let i=0;i<N;i++){
+      const y = (10 + Math.random()*55).toFixed(1);
+      const w = (120 + Math.random()*260).toFixed(0);
+      const s = (.35 + Math.random()*.55).toFixed(2);
+      const d = (Math.random()*1.6).toFixed(2);
+      html += `<i style="--y:${y}%;--w:${w}px;--s:${s}s;--d:${d}s"></i>`;
+    }
+    wrap.innerHTML = html;
+  })();
+
+  // ===== 진행률 카운터 (≈2.6s 동안 0 → 100) =====
+  (function(){
+    const pct = document.getElementById('pct');
+    const total = 2600; // ms
+    const start = performance.now();
+    function tick(now){
+      const p = Math.min(1,(now-start)/total);
+      const eased = p<.6 ? (p/.6)*78 : 78 + ((p-.6)/.4)*22;
+      pct.textContent = Math.round(eased) + '%';
+      if(p<1) requestAnimationFrame(tick);
+      else pct.textContent = '100%';
+    }
+    requestAnimationFrame(tick);
+  })();
+
+  // ===== 리다이렉트 =====
+  (function(){
+    const params = new URLSearchParams(location.search);
+    const DEFAULT_URL = 'https://school.gyo6.net/yeongjujeil';
+    const target = params.get('to') || document.getElementById('manual').getAttribute('href') || DEFAULT_URL;
+    document.getElementById('manual').setAttribute('href', target);
+
+    const TRAIN_MS = 2400;
+    const FADE_MS  = 900;
+
+    setTimeout(()=>{ document.body.classList.add('leaving'); }, TRAIN_MS);
+    setTimeout(()=>{ location.replace(target); }, TRAIN_MS + FADE_MS);
+  })();
+</script>
+</body>
+</html>

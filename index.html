@@ -591,7 +591,7 @@
   </div>
 
   <div class="hint">
-    이동되지 않으면 <a href="https://school.gyo6.net/yeongjujeil" id="manual">여기를 눌러주세요</a>
+    이동되지 않으면 <a href="https://hi-course-main.pages.dev/" id="manual">여기를 눌러주세요</a>
   </div>
 
 <script>
@@ -641,7 +641,7 @@
   // ===== 리다이렉트 =====
   (function(){
     const params = new URLSearchParams(location.search);
-    const DEFAULT_URL = 'https://school.gyo6.net/yeongjujeil';
+    const DEFAULT_URL = 'https://hi-course-main.pages.dev/';
     const target = params.get('to') || document.getElementById('manual').getAttribute('href') || DEFAULT_URL;
     document.getElementById('manual').setAttribute('href', target);
 
